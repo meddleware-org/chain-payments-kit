@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-10
+
 ## [0.0.4] - 2026-11-27
 
 - Documentation: every file is annotated line by line and has a header (every declaration has a doc comment, the tests say what they prove); `CONTRIBUTING.md` added; README Props and events and Development sections; CLAUDE.md Gotchas and Related.

@@ -18,8 +18,8 @@ nothing in `src/`. The tarball is 8 files, 31.0 kB unpacked, 11.5 kB packed (`np
 **Reviewer:** Internal review
 **Severity ceiling:** Medium — the component asks a buyer's wallet to sign a payment and tells the buyer whether it
   counted. It cannot change what is paid (the Move package checks the signed quote), but it can lose track of a payment, or
-  report the wrong outcome. Realised ceiling at this pass: **Medium** (F2, DEFERRED).
-**Status:** scaffold — awaiting first-pass (every section present; findings preliminary but each with a disposition)
+  report the wrong outcome. Realised ceiling at this pass: **Medium** (F2, then DEFERRED; RESOLVED in 0.0.2).
+**Status:** scaffold — awaiting first-pass (every section present; findings preliminary but each with a disposition); F2 and OQ1 re-verified 2026-12-06 at 0.0.4 (open: the manual screen-reader review)
 
 **Front matter (DOCS, RFC, IOP and PRIV lenses, added 2026-11-26):**
 
@@ -70,9 +70,7 @@ outcome, `aria-busy` is set, and the heading level is configurable.
 **Fixed inline:** F1 (the network shown before signing) and F6 (`SECURITY.md`). Kit tests: 3/3; type-check and the three
 lints are clean.
 
-**Open:** F2 (Medium) — if the submission fails after the wallet executed the payment, the component shows the error and
-offers no retry, and nothing else ever submits that digest (FU-0124). F4 and F5 (Low) — sweep coverage of the remaining
-states, and CI installing the client from a sibling path (FU-0129).
+**Closed since this pass:** F2 (Medium: a failed submission after a successful payment) was RESOLVED in 0.0.2 (FU-0124): the kit keeps the payment in `sessionStorage` and retries, and the service now finds such a payment from the chain even if the tab is gone (service audit F24). F4 and F5 (FU-0129) are RESOLVED. **Open:** the manual accessibility review (screen reader on the pay flow, 44 px targets) is not recorded; it needs a person (BLOCKED, human).
 
 **Dispositions (14 findings, as of 2026-11-26):** RESOLVED 6 (F1, F6, F2 and F4 (0.0.2), F5 (the client from npm, 2026-11-17) and F14) · ADJUDICATED 3 · DEFERRED 0 · Positive 5.
 **Counts by severity:** Medium 1 · Low 6 · Info 2 · Positive 5 (F2 is now resolved; its severity stands as found).
@@ -440,7 +438,7 @@ tests (link-in-bio-ui) and on testnet by hand.
 
 - [x] a pending payment survives a failed submission and a reload (F2, FU-0124; 0.0.2)
 - [x] the kit refuses to ask a wallet on another network (F3; the `network` prop, 0.0.3). The host's binding of that prop is reviewed in link-in-bio-ui's audit
-- [ ] manual review recorded (screen reader on the pay flow, 44 px targets)
+- [ ] manual review recorded (screen reader on the pay flow, 44 px targets) — BLOCKED: needs a person with the screen readers; nothing is recorded, and no follow-up id is registered for the kit alone (link-in-bio-ui's FU-0148 covers the app's checkout flow)
 
 ## Cross-project themes
 
@@ -456,13 +454,13 @@ tests (link-in-bio-ui) and on testnet by hand.
 - VUE-M1 holds (F7).
 - VUE-M2 holds (no `VITE_*`; ids come through the client).
 - VUE-M3 holds (no test hooks in the published component).
-- VUE-M4 holds for amount and network. The wallet-mismatch block is the host's (F3).
+- VUE-M4 holds for amount and network. The wallet-mismatch block is the kit's when the host passes `network` (F3, 0.0.3); the host's binding of that prop is the host's.
 - VUE-M5 n/a (nothing irreversible but the payment itself, which is the action the buyer chose and sees).
 - VUE-M6 is the host's: it owns the wallet. The component keeps no wallet state.
-- VUE-M7 holds today (no storage); F2's fix must keep it.
+- VUE-M7 holds with one strictly necessary record: the pending payment (`{ quote, digest }`) in `sessionStorage`, under a key with the session id, removed when the service has answered (F2, `src/ChainCheckout.vue:220-247`); nothing is stored before a payment is signed.
 - VUE-M8 n/a (library).
 - VUE-M9 holds (F13).
-- A11Y-M1 partly holds: AA and AAA are gated, but for four states only (F4).
+- A11Y-M1 holds: AA and AAA are gated over the gallery's thirteen states (F4, resolved in 0.0.2); the manual review is not recorded.
 - A11Y-M2 holds through the tokens.
 - A11Y-M3, M5 and M6 hold in the sweep.
 - A11Y-M4: focus after state changes is to be reviewed in the full pass.
@@ -489,12 +487,16 @@ tests (link-in-bio-ui) and on testnet by hand.
 - SHOULD move focus to the status notice when the step becomes `confirming`, `paid` or `rejected`: the focused button
   disappears.
 - SHOULD format the amount locally from `amount` and `method.decimals` and compare it with `amountText` (F10).
-- MAY take an optional `network` prop (the host's wallet network) and block **Pay** on a mismatch (F3).
+- (Taken in 0.0.3) the optional `network` prop blocks **Pay** on a mismatch (F3).
 - MAY render an error state when the client cannot be created (F11).
 
 ## Open questions (`OQ#`)
 
-- **OQ1** — Should the kit itself persist pending payments (F2), or should hosts own recovery through the `paid` and `failed`
+- **OQ1** — ANSWERED (FU-0124, closed 2026-11-17; kit 0.0.2): the kit persists the pending payment itself, in `sessionStorage`
+  (`{ quote, digest }`, under a key with the session id, `src/ChainCheckout.vue:220-247`), resubmits with back-off and resumes it
+  after a reload, and the service reconciles from the chain regardless, so a payment is recognised even when no tab survives
+  (`chain-payments-service` `worker::reconcile`, its audit F24). Hosts do not own recovery and no `submitted` event was added.
+  Original question: should the kit itself persist pending payments (F2), or should hosts own recovery through the `paid` and `failed`
   events plus a new `submitted` event carrying the digest?
 
 ## Risks (residual)
@@ -529,3 +531,9 @@ tests (link-in-bio-ui) and on testnet by hand.
 - [x] Re-verification log entry
 - [x] 2026-11-26: Template line cites DOCS, RFC, IOP and PRIV with their registry dates; their front-matter fields, Section B subsections and MUST rows added; F14 recorded in the findings and the log;
   F2 to F5, the deployment status, the counts and Sections C and D current.
+
+- 2026-12-06 — Re-verification against chain-payments-kit 0.0.4 (`33a43f3`, CHANGELOG 0.0.4; npm `latest` not queried). Ran `npx vitest run` in the repository: 9 passed, 0 failed (no file changed). Read `src/ChainCheckout.vue` and `tests/checkout.test.ts`:
+  - OQ1 answered and F2 re-confirmed RESOLVED: `remember` / `forget` / `remembered` (`src/ChainCheckout.vue:220-247`) keep `{ quote, digest }` (the quote carries the session id and nonce) under `chain-payments:pending:<sessionId>`, `SUBMIT_ATTEMPTS = 5` back-off (`:253,268-273`), "Check again" and the resume on mount (`:151,323`); tests `retries a failed submission and keeps the payment for a reload`, `resumes a signed payment after a remount, without signing again`, `offers Check again while a payment is still unconfirmed` pass; the service side is chain-payments-service's `worker::reconcile` (`worker.rs:203-250`, FU-0124 closed), so the kit's record is a convenience for the buyer's view, not the only recovery path;
+  - F3's `network` prop re-confirmed (`:97-101,196,366-371`; test `on another network than the app, says so and never asks the wallet`);
+  - the executive summary, severity ceiling, status, VUE-M4, VUE-M7, A11Y-M1, the suggestions, Section D and OQ1 updated to the current state;
+  - left open: the manual screen-reader review (BLOCKED, human; no kit-specific FU, link-in-bio-ui's FU-0148 covers the app's flow); not re-run: the gallery sweep in five browsers, CI on GitHub, the live npm and Dependabot state.
